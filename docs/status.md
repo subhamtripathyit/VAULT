@@ -15,6 +15,6 @@ The foundation uses a single ledger row for both sides of a transfer. Holdings e
 
 Local verification covers financial calculations, budget thresholds, owner authorization, category setup, transaction writes and retries, cross-owner reference rejection, recurring duplicates, valuation and budget writes, and the mobile quick-add flow. The browser test uses simulated Auth and API responses. PostgreSQL integration uses the same migration files on a disposable local instance with test Auth identities.
 
-Live Supabase, Vercel, the production container host and GitHub-hosted CI still need acceptance in their target environments. Use the [manual acceptance checklist](../README.md#manual-acceptance) after configuring the owner and environment. Production service setup is outside the local verification.
+Live Supabase, Vercel, the production container host and GitHub-hosted CI still need acceptance in their target environments. Use the [manual acceptance checklist](deployment.md#manual-acceptance) after configuring the owner and environment. Production service setup is outside the local verification.
 
 The current release does not compute realized post-withdrawal gains without lot-level cost basis. Transaction paging and filtering are client-side over a consistent single-owner snapshot. Investment history uses manual valuations at period end, and report portfolio gain is cumulative through the selected period end. The emergency fund target is optional and can be created in Goals.
