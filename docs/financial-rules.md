@@ -1,0 +1,13 @@
+# Financial calculations
+
+Amounts stored in PostgreSQL are integer paise. Forms parse rupee input by splitting the whole and fractional parts and display it using Indian digit grouping. The current month and recurring due-date checks use Asia/Kolkata. Reports use calendar months and years. A selected period shows balances at its end, including any transactions dated within that period.
+
+- Assets add spending, cash, savings and emergency balances to investment values. Opening balances enter account balances on their opening date and never appear as income.
+- One transfer record subtracts from the source and adds to the destination. Income and expenses are separate ledger types. Investment contributions and withdrawals are transfers.
+- Combined contributions count net movements across the boundary of savings, emergency and investment accounts. Payments directly into a designated account count as contributions, and expenses from it reduce contributions. Transfers within designated accounts do not count twice. Savings and investment subtotals show movement specific to each account type.
+- Each holding uses its latest manual valuation plus cash movements dated later, with net contributions as the fallback. Record a valuation after that day’s transfers. Total gain is current value plus withdrawals minus contributions. The unrealized figure is shown when no withdrawals have occurred. The MVP has no lot-level realized calculation after withdrawals.
+- Goal progress uses assets, emergency balances, or net qualifying contributions. The monthly goal uses the reporting month. Asset and emergency goals are balance snapshots, with status based on the selected period end.
+- The roadmap stores editable dates, monthly allocations, annual asset targets and internship scenarios. Each month touched by a phase contributes its full allocation. Keep phase boundaries on calendar month edges for straightforward cumulative comparisons. Changing a plan leaves history intact.
+- Budgets sum consumption expenses for a calendar month and apply their optional category and unnecessary-spending filters. Exceeding the amount, reaching it exactly, and crossing the configured warning threshold are distinct states.
+- Projections use nominal annual return divided by 12 with monthly compounding and contributions at month end. They are hypothetical and exclude fees, taxes, and inflation. The final result rounds to integer paise.
+- The ledger permits negative derived balances so historical corrections can be represented. Review the source balance when recording a transfer. If a withdrawal exceeds a stale holding valuation, enter a replacement valuation.

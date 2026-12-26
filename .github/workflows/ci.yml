@@ -1,0 +1,64 @@
+name: VAULT CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: npm run build
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: vault_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 3s
+          --health-timeout 3s --health-retries 10
+    env:
+      VAULT_TEST_DATABASE_URL: postgres://postgres:vault_test_only@localhost:5432/postgres?sslmode=disable
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: go mod download
+      - run: test -z "$(gofmt -l cmd internal)"
+      - run: go vet ./...
+      - name: Set up isolated database
+        run: |
+          psql "$VAULT_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../supabase/test-bootstrap.sql
+          for migration in ../supabase/migrations/*.sql; do psql "$VAULT_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration" || exit 1; done
+      - run: go test ./... -count=1
+      - run: go build ./...
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build ./backend
+      - run: docker build ./frontend
