@@ -281,7 +281,11 @@ function RecordEditor({editor,snapshot,token,close,saved}:{editor:Editor;snapsho
   }
   const schema=fields(resource,draft,snapshot,row)
   const change=(key:string,value:string)=>setDraft(previous=>{
-    if(key==='kind'&&previous.kind!==value)return {...previous,kind:value,category_id:'',source_account_id:'',destination_account_id:'',classification:''}
+    if(key==='kind'&&previous.kind!==value){
+      const next={...previous,kind:value,category_id:'',destination_account_id:'',classification:''}
+      delete (next as Record<string,string>).source_account_id
+      return next
+    }
     return {...previous,[key]:value}
   })
   return <Modal title={(row?'Edit ':'Add ')+resources[resource].toLowerCase()} close={()=>!busy&&close()}>
@@ -291,7 +295,7 @@ function RecordEditor({editor,snapshot,token,close,saved}:{editor:Editor;snapsho
         const immutable=!!row&&((['accounts','categories'].includes(resource)&&field.key==='kind')||(resource==='investments'&&field.key==='account_id'))
         return <label key={field.key} className={field.type==='check'?'checkbox':''}>{field.label}
           {field.options?<select value={value} disabled={immutable} required={!field.optional} onChange={event=>change(field.key,event.target.value)}>
-            <option value="">{field.optional?'Any':'Choose…'}</option>{field.options.map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>:
+            {(field.key!=='source_account_id'||!field.options.length)&&<option value="">{field.optional?'Any':field.key==='source_account_id'?'No eligible accounts':'Choose…'}</option>}{field.options.map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>:
           field.type==='check'?<input type="checkbox" checked={value==='true'} onChange={event=>change(field.key,String(event.target.checked))}/>:
           <input value={value} required={!field.optional} type={field.type==='integer'?'number':field.type==='date'||field.type==='month'?field.type:'text'} inputMode={field.type==='money'?'decimal':undefined} min={field.type==='integer'?1:undefined} max={field.type==='integer'?99:undefined} onChange={event=>change(field.key,event.target.value)} />}
         </label>

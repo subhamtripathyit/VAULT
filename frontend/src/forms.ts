@@ -28,11 +28,18 @@ export function fields(resource: string, draft: Record<string, string>, snapshot
   const category = (type: string, optional = false) =>
     select('category_id', 'Category', references('categories', item => item.kind === type && (!item.archived || item.id === current?.category_id)), optional)
   const cash = (item: Row) => item.kind !== 'investment'
+  const sourceAccount = () => {
+    const field = accounts('source_account_id', 'From account', kind === 'transfer' ? () => true : cash)
+    const eligible = field.options || []
+    const preferred = snapshot.accounts?.find(account =>
+      account.kind === 'spending' && !account.archived && eligible.some(([id]) => id === account.id))
+    return { ...field, fallback: preferred?.id ?? eligible[0]?.[0] }
+  }
   switch (resource) {
     case 'transactions':
       return [
         { ...kindField('expense', 'income', 'transfer'), fallback: 'expense' }, amount('amount', 'Amount'), date('date'),
-        ...(kind !== 'income' ? [accounts('source_account_id', 'From account', kind === 'transfer' ? () => true : cash)] : []),
+        ...(kind !== 'income' ? [sourceAccount()] : []),
         ...(kind !== 'expense' ? [accounts('destination_account_id', 'To account', kind === 'transfer' ? () => true : cash)] : []),
         ...(kind !== 'transfer' ? [category(kind)] : []), ...(kind === 'expense' ? [classification(), input('merchant', 'Merchant', true)] : []),
         input('description', 'Description', true),
