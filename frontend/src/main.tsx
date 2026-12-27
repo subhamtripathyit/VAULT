@@ -295,7 +295,13 @@ function RecordEditor({editor,snapshot,token,close,saved}:{editor:Editor;snapsho
         const immutable=!!row&&((['accounts','categories'].includes(resource)&&field.key==='kind')||(resource==='investments'&&field.key==='account_id'))
         return <label key={field.key} className={field.type==='check'?'checkbox':''}>{field.label}
           {field.options?<select value={value} disabled={immutable} required={!field.optional} onChange={event=>change(field.key,event.target.value)}>
-            {(field.key!=='source_account_id'||!field.options.length)&&<option value="">{field.optional?'Any':field.key==='source_account_id'?'No eligible accounts':'Choose…'}</option>}{field.options.map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>:
+            {field.optional ? <option value="">Any</option> : !(field.key==='source_account_id'&&field.options.length) &&
+              <option value="" disabled hidden={field.options.length>0}>
+                {field.options.length ? 'Select '+field.label.toLowerCase() :
+                  field.key==='category_id' ? 'No categories available' :
+                  field.key==='source_account_id' ? 'No eligible accounts' : 'No options available'}
+              </option>}
+            {field.options.map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>:
           field.type==='check'?<input type="checkbox" checked={value==='true'} onChange={event=>change(field.key,String(event.target.checked))}/>:
           <input value={value} required={!field.optional} type={field.type==='integer'?'number':field.type==='date'||field.type==='month'?field.type:'text'} inputMode={field.type==='money'?'decimal':undefined} min={field.type==='integer'?1:undefined} max={field.type==='integer'?99:undefined} onChange={event=>change(field.key,event.target.value)} />}
         </label>
