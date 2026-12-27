@@ -55,6 +55,7 @@ React, TypeScript, Vite, Tailwind CSS, and Recharts power the dashboard. A Go RE
 | API, data model, and access controls | [Architecture](docs/architecture.md) |
 | Balances, targets, and projections | [Financial rules](docs/financial-rules.md) |
 | Local development, tests, and deployment | [Developer guide](docs/deployment.md) |
+| CSV exports, JSON backup and recovery | [Backup guide](docs/backup.md) |
 | Supported features and limits | [Implementation status](docs/status.md) |
 
 VAULT is designed for one authorized owner. Investment valuations are manual, and realized gains after withdrawals require cost-basis data beyond the current MVP.

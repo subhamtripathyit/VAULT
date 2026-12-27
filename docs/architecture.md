@@ -25,4 +25,6 @@ Accounts and categories provide stable references for ledger rows. Investments l
 | POST `/recurring-transactions/{id}/confirm` | Confirm the supplied occurrence date. Repeating it leaves one ledger entry. |
 | POST `/projection` | Calculate a hypothetical return from amount, duration, and rate inputs |
 
+Backup and restore endpoints are described in the [backup guide](backup.md#api).
+
 Resources are accounts, categories, transactions, investments, valuations, goals, budgets, plans, phases, and recurring-transactions. `GET /health` reports that the HTTP process is running. Errors return `{"error":{"message":"..."}}`. Account and category retirement uses archiving. Recurring templates can be paused. The client filters and pages the owner snapshot, a deliberate tradeoff for a small personal ledger.

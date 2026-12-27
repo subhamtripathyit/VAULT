@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('signs in and records an expense through the responsive quick-add form',async({page})=>{
   const transactions:Record<string,unknown>[]=[]
+  let restoreCalls=0
   const user={id:'00000000-0000-4000-8000-000000000001',aud:'authenticated',role:'authenticated',email:'owner@example.test',app_metadata:{},user_metadata:{}}
   const responseHeaders={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}
   await page.route('https://auth.vault.test/**',async route=>{
@@ -13,6 +14,15 @@ test('signs in and records an expense through the responsive quick-add form',asy
     const request=route.request()
     const path=new URL(request.url()).pathname
     expect(request.headers().authorization).toBe('Bearer fixture-token')
+    if(path.endsWith('/backup/preview')||path.endsWith('/backup/restore')){
+      expect(request.postDataJSON()).toMatchObject({version:1})
+      if(path.endsWith('/restore')){
+        expect(request.headers()['backup-confirmation']).toBe('fixture-preview')
+        restoreCalls++
+      }
+      await route.fulfill({headers:responseHeaders,json:{confirmation:'fixture-preview',current:{transactions:1},incoming:{transactions:0}}})
+      return
+    }
     if(path.endsWith('/transactions')){
       expect(request.headers()['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/)
       const entry=request.postDataJSON()
@@ -58,4 +68,15 @@ test('signs in and records an expense through the responsive quick-add form',asy
   await page.getByRole('button',{name:'Transactions',exact:true}).click()
   await page.getByLabel('Merchant').fill('unmatched')
   await expect(page.getByText('No transactions to show.')).toBeVisible()
+  await page.getByText('More',{exact:true}).click()
+  await page.getByRole('button',{name:'Settings',exact:true}).click()
+  await page.getByLabel('Preview a VAULT backup').setInputFiles({
+    name:'vault-fixture.json',mimeType:'application/json',buffer:Buffer.from('{"version":1}'),
+  })
+  const restore=page.getByRole('button',{name:'Restore backup'})
+  await expect(restore).toBeDisabled()
+  expect(restoreCalls).toBe(0)
+  await page.getByLabel('I want to replace my current records').check()
+  await restore.click()
+  await expect.poll(()=>restoreCalls).toBe(1)
 })

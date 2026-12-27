@@ -7,6 +7,8 @@ import { api, supabase } from './api'
 import type { Group, Metric, Report, Row, Snapshot } from './api'
 import { fields, initial, payload, resources, deletable } from './forms'
 import { indiaDate, label, money, paise } from './money'
+import { downloadCsv, reportCsv, transactionsCsv } from './exportCsv'
+import BackupPanel from './BackupPanel'
 import './style.css'
 
 const Chart = lazy(() => import('./Chart'))
@@ -149,6 +151,7 @@ function Workspace({session}:{session:Session}) {
       </header>
       {error&&<div className="error notice" role="alert">{error} <button onClick={reload}>Retry</button></div>}
       {loading&&<p role="status" className="muted">Loading financial records…</p>}
+      {section==='Settings'&&snapshot&&<BackupPanel token={token} owner={session.user.id} onRestored={reload}/>}
       {!loading&&snapshot&&report&&<>
         {section==='Overview'&&<>
           <div className="summary"><div className="panel hero"><span>Total financial assets</span><strong>{money(report.assets)}</strong><small>Balance as of {report.as_of}</small></div>
@@ -159,7 +162,7 @@ function Workspace({session}:{session:Session}) {
             <Panel title="Financial roadmap">{report.phase?<><strong>{report.phase.name}</strong><p>{money(report.contributions)} of {money(report.planned)} contributed this month</p></>:<Empty text="No phase is scheduled for this month."/>}</Panel></div>
           <Panel title="Recent transactions"><TransactionList rows={rows('transactions').slice(0,5)} snapshot={snapshot} edit={row=>edit('transactions',row)}/></Panel>
         </>}
-        {section==='Transactions'&&<TransactionPanel rows={rows('transactions')} snapshot={snapshot} edit={row=>edit('transactions',row)} remove={row=>{deleteKey.current=crypto.randomUUID();setConfirmDelete({resource:'transactions',row})}}/>}
+        {section==='Transactions'&&<><div className="actions transfer"><button onClick={()=>downloadCsv('vault-transactions.csv',transactionsCsv(snapshot))}>Export all transactions</button></div><TransactionPanel rows={rows('transactions')} snapshot={snapshot} edit={row=>edit('transactions',row)} remove={row=>{deleteKey.current=crypto.randomUUID();setConfirmDelete({resource:'transactions',row})}}/></>}
         {section==='Accounts'&&<>
           <div className="stats"><Stat title="Savings balance" value={report.savings}/><Stat title="Emergency fund" value={report.emergency}/><Stat title="Monthly savings deposits" value={report.savings_contributions}/><Stat title="Monthly savings withdrawals" value={report.savings_withdrawals}/></div>
           <div className="actions transfer"><button onClick={()=>create('transactions',{kind:'transfer'})}>Transfer funds</button></div>
@@ -188,7 +191,10 @@ function Workspace({session}:{session:Session}) {
         </>}
         {section==='Reports'&&<>
           <div className="actions transfer"><label>Report period<select value={period} onChange={event=>setPeriod(event.target.value)}><option value="month">Selected month</option><option value="year">Selected year</option></select></label></div>
-          {!visibleReport&&<p role="status" className="muted">Loading annual report…</p>}{visibleReport&&<><div className="stats"><Stat title="Income" value={visibleReport.income}/><Stat title="Expenses" value={visibleReport.expenses}/><Stat title="Net cash flow" value={visibleReport.net}/><Stat title="Investment gain / loss to date" value={visibleReport.gain}/><Stat title="Net savings contributions" value={visibleReport.savings_contributions-visibleReport.savings_withdrawals}/><Stat title="Net investment contributions" value={visibleReport.investment_contributions}/></div>
+          {!visibleReport&&<p role="status" className="muted">Loading annual report…</p>}{visibleReport&&<><div className="actions transfer"><button onClick={()=>{
+            const selectedPeriod=period==='year'?month.slice(0,4):month
+            downloadCsv('vault-report-'+selectedPeriod+'.csv',reportCsv(visibleReport,selectedPeriod))
+          }}>Export report CSV</button></div><div className="stats"><Stat title="Income" value={visibleReport.income}/><Stat title="Expenses" value={visibleReport.expenses}/><Stat title="Net cash flow" value={visibleReport.net}/><Stat title="Investment gain / loss to date" value={visibleReport.gain}/><Stat title="Net savings contributions" value={visibleReport.savings_contributions-visibleReport.savings_withdrawals}/><Stat title="Net investment contributions" value={visibleReport.investment_contributions}/></div>
           <div className="grid2"><Suspense fallback={<p role="status">Loading charts…</p>}><Chart report={visibleReport}/><Chart report={visibleReport} history/></Suspense>
             <Panel title="Expense categories"><Groups entries={visibleReport.categories}/></Panel><Panel title="Income sources"><Groups entries={visibleReport.income_categories}/></Panel>
             <Panel title="Merchant spending"><Groups entries={visibleReport.merchants}/></Panel><Panel title="Spending classification"><Groups entries={[{name:'Necessary',amount:visibleReport.necessary},{name:'Unnecessary',amount:visibleReport.unnecessary}]}/></Panel>

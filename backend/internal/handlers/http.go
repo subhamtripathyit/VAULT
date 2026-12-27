@@ -77,7 +77,7 @@ func (a *API) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.Header().Set("Access-Control-Allow-Origin", a.Origin)
-		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key")
+		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key, Backup-Confirmation")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 	}
 	if r.Method == "OPTIONS" {
@@ -119,6 +119,10 @@ func (a *API) serve(w http.ResponseWriter, r *http.Request) {
 	zone := time.FixedZone("Asia/Kolkata", 19800)
 	today := a.now().In(zone).Format("2006-01-02")
 	resource := parts[0]
+	if resource == "backup" {
+		a.backup(w, r.WithContext(ctx), owner, parts)
+		return
+	}
 	if len(parts) == 1 && r.Method == "GET" {
 		switch resource {
 		case "snapshot", "dashboard", "analytics", "reports":

@@ -68,10 +68,14 @@ func TestPostgreSQLLedger(t *testing.T) {
 		claims, _ := json.Marshal(map[string]any{"sub": subject, "aud": "authenticated", "iss": provider.URL + "/auth/v1", "exp": time.Now().Add(time.Hour).Unix()})
 		return "Bearer header." + base64.RawURLEncoding.EncodeToString(claims) + ".mock"
 	}
+	backupConfirmationHeader := ""
 	call := func(method, path, key, body string, status int) []byte {
 		t.Helper()
 		request := httptest.NewRequest(method, "/api/v1/"+path, strings.NewReader(body))
 		request.Header.Set("Authorization", token(verified))
+		if backupConfirmationHeader != "" {
+			request.Header.Set("Backup-Confirmation", backupConfirmationHeader)
+		}
 		if key != "" {
 			request.Header.Set("Idempotency-Key", key)
 		}
@@ -191,4 +195,41 @@ func TestPostgreSQLLedger(t *testing.T) {
 		t.Fatalf("investment or budget write not reflected in report: %+v", report)
 	}
 	call("POST", "valuations", key(15), fmt.Sprintf(`{"investment_id":%q,"amount":1,"date":"infinity"}`, holding.ID), 422)
+	backup := call("GET", "backup", "", "", 200)
+	if strings.Contains(string(backup), owner) || strings.Contains(string(backup), "\"operations\"") {
+		t.Fatal("backup exposed owner metadata or operational receipts")
+	}
+	call("POST", "backup/restore", "", string(backup), 400)
+	var preview database.BackupPreview
+	previewFile := func() {
+		if err = json.Unmarshal(call("POST", "backup/preview", "", string(backup), 200), &preview); err != nil {
+			t.Fatal(err)
+		}
+	}
+	previewFile()
+	before := call("GET", "snapshot", "", "", 200)
+	broken := strings.Replace(string(backup), holding.ID, other.Accounts[0].ID, 1)
+	call("POST", "backup/preview", "", broken, 409)
+	if string(before) != string(call("GET", "snapshot", "", "", 200)) {
+		t.Fatal("preview changed data")
+	}
+	call("POST", "transactions", key(16), record("expense", 1000, cash, "", expense, "necessary"), 201)
+	backupConfirmationHeader = preview.Confirmation
+	call("POST", "backup/restore", "", string(backup), 409)
+	previewFile()
+	if preview.Current["transactions"] != preview.Incoming["transactions"]+1 {
+		t.Fatalf("unexpected preview: %+v", preview)
+	}
+	backupConfirmationHeader = preview.Confirmation
+	call("POST", "backup/restore", "", string(backup), 200)
+	call("POST", "recurring-transactions/"+template.ID+"/confirm", "", confirm, 200)
+	if string(before) != string(call("GET", "snapshot", "", "", 200)) {
+		t.Fatal("restored data mismatch or recurring occurrence duplicated")
+	}
+	otherAfter, err := store.Snapshot(ctx, outsider)
+	if err != nil || len(otherAfter.Accounts) != len(other.Accounts) || len(otherAfter.Transactions) != 0 {
+		t.Fatal("restore changed another owner's data")
+	}
+	verified = outsider
+	call("GET", "backup", "", "", 403)
 }
